@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sanzeevni | Symptom Checker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --green: #1f5a47;
+            --green-soft: #d8f3dc;
+            --text: #173127;
+            --bg: #f5faf7;
+        }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+        }
+        .navbar {
+            background: #fff;
+            border-bottom: 1px solid #e4efe8;
+        }
+        .card-main {
+            border: 1px solid #dceae2;
+            border-radius: 14px;
+            background: #fff;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+        }
+        .select2-container--default .select2-selection--single {
+            min-height: 50px;
+            border-radius: 12px;
+            border: 1px solid #cddcd4;
+            display: flex;
+            align-items: center;
+        }
+        .select2-container .select2-selection--single .select2-selection__rendered {
+            line-height: 48px;
+        }
+        .select2-container .select2-selection__arrow {
+            height: 48px !important;
+        }
+        .symptom-block.active-step {
+            border: 1px dashed #9fcfb8;
+            border-radius: 12px;
+            padding: 0.7rem;
+            background: #f6fcf8;
+        }
+        .triage-pill {
+            display: inline-block;
+            padding: 0.2rem 0.65rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 600;
+        }
+        .triage-high { background: #ffe0e4; color: #852232; }
+        .triage-moderate { background: #fff1c7; color: #745200; }
+        .triage-low { background: #d8f3dc; color: #17533e; }
+        .chat-toggle {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            border: 0;
+            background: var(--green);
+            color: #fff;
+            z-index: 1050;
+        }
+        .chat-panel {
+            position: fixed;
+            right: 18px;
+            bottom: 18px;
+            width: 360px;
+            max-width: calc(100vw - 20px);
+            background: #fff;
+            border: 1px solid #dceae2;
+            border-radius: 14px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+            z-index: 1049;
+            transform: translateY(120%);
+            transition: transform 0.25s ease;
+        }
+        .chat-panel.open { transform: translateY(0); }
+        .chat-head {
+            background: var(--green);
+            color: #fff;
+            padding: 0.85rem;
+        }
+        .chat-body {
+            height: 285px;
+            overflow-y: auto;
+            padding: 0.75rem;
+            background: #f8fcf9;
+        }
+        .msg {
+            border-radius: 10px;
+            padding: 0.6rem 0.75rem;
+            margin-bottom: 0.5rem;
+            max-width: 86%;
+        }
+        .msg-user { background: var(--green); color: #fff; margin-left: auto; }
+        .msg-bot { background: #fff; border: 1px solid #d9e8df; }
+        .chat-foot {
+            border-top: 1px solid #e6f0ea;
+            padding: 0.75rem;
+        }
+        .voice-hints {
+            margin-top: 0.5rem;
+            border: 1px solid #cde2d6;
+            border-radius: 8px;
+            padding: 0.5rem;
+            background: #f6fcf8;
+            display: none;
+            font-size: 0.85rem;
+        }
+        .chip {
+            display: inline-block;
+            border: 1px solid #8ebfa8;
+            border-radius: 999px;
+            padding: 0.15rem 0.55rem;
+            margin: 0 0.3rem 0.3rem 0;
+            background: #e5f6ed;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        @media (max-width: 768px) {
+            .chat-panel {
+                right: 8px;
+                bottom: 8px;
+                width: calc(100vw - 16px);
+            }
+            .chat-toggle {
+                right: 10px;
+                bottom: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+<nav class="navbar sticky-top">
+    <div class="container d-flex justify-content-between align-items-center py-2">
+        <a class="fw-bold text-decoration-none" style="color: var(--green);" href="{{ url_for('index') }}">
+            <i class="fa-solid fa-leaf me-1"></i> Sanzeevni
+        </a>
+        <div class="d-flex align-items-center gap-2">
+            <label class="small mb-0" for="uiLanguage" data-i18n="lang">Language</label>
+            <select id="uiLanguage" class="form-select form-select-sm" style="width: 115px;">
+                <option value="en">English</option>
+                <option value="hi">हिंदी</option>
+            </select>
+            <a class="btn btn-outline-secondary btn-sm" href="{{ url_for('index') }}" data-i18n="back">Back</a>
+        </div>
+    </div>
+</nav>
+
+<main class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-xl-9">
+            <div class="text-center mb-4">
+                <h1 class="fw-bold" style="color: var(--green);" data-i18n="title">Smart Symptom Checker</h1>
+                <p class="text-muted mb-0" data-i18n="subtitle">Select up to 5 symptoms for a preliminary prediction and safe next steps.</p>
+            </div>
+
+            <div class="alert alert-danger d-flex justify-content-between align-items-center">
+                <span data-i18n="emergency">Emergency signs (severe chest pain, breathing trouble, fainting): call now.</span>
+                <a class="btn btn-sm btn-danger" href="tel:112">112</a>
+            </div>
+
+            <div class="card-main p-3 p-md-4">
+                <form method="POST" action="{{ url_for('disease_detection') }}">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" id="guidedMode">
+                            <label class="form-check-label fw-semibold" for="guidedMode" data-i18n="guided">Guided mode</label>
+                        </div>
+                        <small id="stepText" class="text-muted">Step 1/5</small>
+                    </div>
+
+                    {% if form_error %}
+                        <div class="alert alert-warning">{{ form_error }}</div>
+                    {% endif %}
+
+                    <div class="row g-3" id="symptomGrid">
+                        {% for i in range(1, 6) %}
+                            {% set selected_value = form_values[i-1] if form_values|length >= i else "Select an option" %}
+                            <div class="col-md-6 symptom-block" data-index="{{ i - 1 }}">
+                                <label class="form-label fw-semibold"><span data-i18n="symptom">Symptom</span> {{ i }}</label>
+                                <select class="form-select symptom-select" name="s{{ i }}" id="symptom-{{ i }}">
+                                    <option value="Select an option" {% if selected_value == "Select an option" %}selected{% endif %}>-- Type to search --</option>
+                                    {% for symptom in symptom_catalog %}
+                                        <option value="{{ symptom.value }}" {% if symptom.value == selected_value %}selected{% endif %}>
+                                            {{ symptom.label }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex gap-2 mt-3">
+                        <button class="btn btn-success flex-grow-1" type="submit" style="background: var(--green); border-color: var(--green); min-height: 48px;">
+                            <i class="fa-solid fa-stethoscope me-1"></i> <span data-i18n="predict">Predict Disease</span>
+                        </button>
+                        <a href="{{ url_for('disease_detection_reset') }}" class="btn btn-outline-secondary" style="min-height: 48px;">
+                            <i class="fa-solid fa-rotate-right me-1"></i><span data-i18n="reset">Reset</span>
+                        </a>
+                    </div>
+                </form>
+            </div>
+
+            {% if prediction_report %}
+            <div class="card-main mt-4">
+                <div class="p-3 text-white" style="background: linear-gradient(135deg, #1f5a47, #2d936c);">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                        <div>
+                            <div class="small text-uppercase" data-i18n="predicted">Predicted Condition</div>
+                            <h4 class="mb-0">{{ prediction_report.disease }}</h4>
+                        </div>
+                        <div class="text-end">
+                            <div class="small"><span data-i18n="confidence">Confidence</span>: {{ (prediction_report.confidence * 100)|round(1) }}%</div>
+                            <span class="triage-pill triage-{{ prediction_report.triage_level|lower }}">{{ prediction_report.triage_level }} Risk</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-3 p-md-4">
+                    <h6 class="fw-bold" data-i18n="explain">What this suggests</h6>
+                    <div id="ai-explanation" class="mb-3">{{ prediction_report.explanation }}</div>
+
+                    <h6 class="fw-bold" data-i18n="why">Why this was suggested</h6>
+                    <div class="mb-3">
+                        {% for symptom in prediction_report.matched_symptoms %}
+                            <span class="badge text-bg-success me-1 mb-1">{{ symptom }}</span>
+                        {% endfor %}
+                    </div>
+
+                    <h6 class="fw-bold" data-i18n="remedies">Suggested home-care remedies</h6>
+                    <ul class="mb-3">
+                        {% for step in prediction_report.remedy_steps %}
+                            <li class="mb-1">{{ step }}</li>
+                        {% endfor %}
+                    </ul>
+
+                    <h6 class="fw-bold" data-i18n="warnings">Warning signs</h6>
+                    <ul class="mb-3">
+                        {% for warning in prediction_report.warning_signs %}
+                            <li class="mb-1">{{ warning }}</li>
+                        {% endfor %}
+                    </ul>
+                    <p class="mb-3"><strong data-i18n="triageAdvice">Triage advice:</strong> {{ prediction_report.triage_message }}</p>
+
+                    <h6 class="fw-bold" data-i18n="doctor">Recommended doctor type</h6>
+                    <p>{{ prediction_report.doctor_type }}</p>
+
+                    <div class="alert alert-light border mb-0">
+                        <strong data-i18n="disclaimer">Disclaimer:</strong> {{ prediction_report.disclaimer }}
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</main>
+
+<button id="chatToggle" class="chat-toggle"><i class="fa-solid fa-comments"></i></button>
+<section class="chat-panel" id="chatPanel">
+    <div class="chat-head">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+            <div>
+                <div class="fw-semibold">Health Assistant</div>
+                <small data-i18n="voiceOnly">Voice input: Indian English only</small>
+            </div>
+            <div class="d-flex gap-1">
+                <button id="voiceOutBtn" class="btn btn-sm btn-outline-light border-0"><i class="fa-solid fa-volume-high"></i></button>
+                <button id="chatClose" class="btn btn-sm btn-outline-light border-0"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+        </div>
+        <div class="row g-2">
+            <div class="col-7">
+                <select id="chatLanguage" class="form-select form-select-sm">
+                    <option value="Auto-Detect">Auto</option>
+                    <option value="English">English</option>
+                    <option value="Hindi">हिंदी</option>
+                </select>
+            </div>
+            <div class="col-5 d-grid">
+                <button id="micBtn" class="btn btn-sm btn-light"><i class="fa-solid fa-microphone me-1"></i><span data-i18n="mic">Mic</span></button>
+            </div>
+        </div>
+    </div>
+    <div class="chat-body" id="chatBody">
+        <div class="msg msg-bot" data-i18n="welcome">Hello. I can help explain symptoms and care steps.</div>
+    </div>
+    <div class="chat-foot">
+        <div class="input-group">
+            <input id="chatInput" class="form-control" type="text" placeholder="Type your question...">
+            <button id="sendBtn" class="btn btn-success" style="background: var(--green); border-color: var(--green);"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+        <div id="voiceHints" class="voice-hints">
+            <div id="voiceHintText" class="mb-1"></div>
+            <div id="voiceHintChips"></div>
+        </div>
+    </div>
+</section>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.5/dist/purify.min.js" defer></script>
+<script>
+    const state = {
+        selectedSymptoms: {{ form_values | tojson }},
+        voiceTranscript: "",
+        candidateSymptoms: [],
+        uiLanguage: localStorage.getItem("sanzeevni_ui_lang") || "en",
+        guidedMode: false,
+        step: 0
+    };
+
+    const i18n = {
+        en: {
+            lang: "Language", back: "Back", title: "Smart Symptom Checker", subtitle: "Select up to 5 symptoms for a preliminary prediction and safe next steps.",
+            emergency: "Emergency signs (severe chest pain, breathing trouble, fainting): call now.",
+            guided: "Guided mode", symptom: "Symptom", predict: "Predict Disease", reset: "Reset", predicted: "Predicted Condition",
+            confidence: "Confidence", explain: "What this suggests", why: "Why this was suggested", remedies: "Suggested home-care remedies",
+            warnings: "Warning signs", triageAdvice: "Triage advice", doctor: "Recommended doctor type", disclaimer: "Disclaimer",
+            voiceOnly: "Voice input: Indian English only", mic: "Mic", welcome: "Hello. I can help explain symptoms and care steps."
+        },
+        hi: {
+            lang: "भाषा", back: "वापस", title: "स्मार्ट लक्षण जाँच", subtitle: "5 तक लक्षण चुनें और सुरक्षित प्रारंभिक मार्गदर्शन पाएं।",
+            emergency: "आपात संकेत (तेज सीने का दर्द, सांस में तकलीफ, बेहोशी): तुरंत कॉल करें।",
+            guided: "गाइडेड मोड", symptom: "लक्षण", predict: "रोग का अनुमान", reset: "रीसेट", predicted: "संभावित स्थिति",
+            confidence: "विश्वास स्तर", explain: "यह क्या बताता है", why: "यह सुझाव क्यों आया", remedies: "घर पर देखभाल के उपाय",
+            warnings: "चेतावनी संकेत", triageAdvice: "सलाह", doctor: "सुझावित डॉक्टर", disclaimer: "अस्वीकरण",
+            voiceOnly: "वॉइस इनपुट: केवल Indian English", mic: "माइक", welcome: "नमस्ते। मैं लक्षण और देखभाल समझाने में मदद कर सकता हूँ।"
+        }
+    };
+
+    function safeMd(text) {
+        const parsed = (window.marked && window.marked.parse) ? window.marked.parse(text || "") : (text || "");
+        return window.DOMPurify ? window.DOMPurify.sanitize(parsed) : parsed;
+    }
+
+    function applyLang(lang) {
+        const dict = i18n[lang] || i18n.en;
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+            const key = el.getAttribute("data-i18n");
+            if (dict[key]) el.textContent = dict[key];
+        });
+        document.getElementById("chatInput").placeholder = lang === "hi" ? "अपना सवाल लिखें..." : "Type your question...";
+    }
+
+    function initLanguage() {
+        const uiLanguage = document.getElementById("uiLanguage");
+        uiLanguage.value = state.uiLanguage;
+        applyLang(state.uiLanguage);
+        uiLanguage.addEventListener("change", () => {
+            state.uiLanguage = uiLanguage.value;
+            localStorage.setItem("sanzeevni_ui_lang", state.uiLanguage);
+            applyLang(state.uiLanguage);
+        });
+    }
+
+    function initGuidedMode() {
+        const toggle = document.getElementById("guidedMode");
+        const stepText = document.getElementById("stepText");
+        const blocks = [...document.querySelectorAll(".symptom-block")];
+        function render() {
+            if (!state.guidedMode) {
+                stepText.textContent = "Step 1/5";
+                blocks.forEach((block) => {
+                    block.style.display = "";
+                    block.classList.remove("active-step");
+                });
+                return;
+            }
+            stepText.textContent = `Step ${state.step + 1}/5`;
+            blocks.forEach((block, idx) => {
+                if (idx === state.step) {
+                    block.style.display = "";
+                    block.classList.add("active-step");
+                } else {
+                    block.style.display = "none";
+                    block.classList.remove("active-step");
+                }
+            });
+        }
+        toggle.addEventListener("change", () => {
+            state.guidedMode = toggle.checked;
+            state.step = 0;
+            render();
+        });
+        document.querySelectorAll(".symptom-select").forEach((select, idx) => {
+            select.addEventListener("change", () => {
+                if (state.guidedMode && idx < 4) {
+                    state.step += 1;
+                    render();
+                }
+            });
+        });
+    }
+
+    function initSymptomSelects() {
+        $(".symptom-select").select2({ placeholder: "-- Type to search --", allowClear: true, width: "100%" });
+    }
+
+    function initPredictionExplanation() {
+        const explanation = document.getElementById("ai-explanation");
+        if (explanation) explanation.innerHTML = safeMd(explanation.textContent || "");
+    }
+
+    function initChat() {
+        const panel = document.getElementById("chatPanel");
+        const toggle = document.getElementById("chatToggle");
+        const closeBtn = document.getElementById("chatClose");
+        const sendBtn = document.getElementById("sendBtn");
+        const micBtn = document.getElementById("micBtn");
+        const voiceOutBtn = document.getElementById("voiceOutBtn");
+        const chatInput = document.getElementById("chatInput");
+        const chatBody = document.getElementById("chatBody");
+        const chatLanguage = document.getElementById("chatLanguage");
+        const hintsBox = document.getElementById("voiceHints");
+        const hintText = document.getElementById("voiceHintText");
+        const hintChips = document.getElementById("voiceHintChips");
+
+        let voiceOutput = true;
+        let recognition = null;
+        let voiceActive = false;
+        let transcript = "";
+
+        function appendMsg(text, sender, markdown = false) {
+            const msg = document.createElement("div");
+            msg.className = `msg ${sender === "user" ? "msg-user" : "msg-bot"}`;
+            if (markdown) msg.innerHTML = safeMd(text);
+            else msg.textContent = text;
+            chatBody.appendChild(msg);
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+
+        async function normalizeTranscript(raw) {
+            try {
+                const res = await fetch("/stt/normalize", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ transcript: raw, language: "en-IN" })
+                });
+                const data = await res.json();
+                if (!res.ok) return;
+                state.voiceTranscript = data.normalized_text || raw;
+                state.candidateSymptoms = data.symptom_candidates || [];
+                chatInput.value = state.voiceTranscript;
+                if (state.candidateSymptoms.length) {
+                    hintsBox.style.display = "block";
+                    hintText.textContent = data.needs_confirmation ? "Please confirm these phrases:" : "Detected phrases:";
+                    hintChips.innerHTML = "";
+                    state.candidateSymptoms.forEach((item) => {
+                        const chip = document.createElement("span");
+                        chip.className = "chip";
+                        chip.textContent = `${item.label} (${Math.round(item.score * 100)}%)`;
+                        chip.addEventListener("click", () => {
+                            const now = chatInput.value.trim();
+                            chatInput.value = now ? `${now}; ${item.label}` : item.label;
+                        });
+                        hintChips.appendChild(chip);
+                    });
+                } else {
+                    hintsBox.style.display = "none";
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        }
+
+        function initSpeech() {
+            if (!("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) return;
+            const SpeechReco = window.webkitSpeechRecognition || window.SpeechRecognition;
+            recognition = new SpeechReco();
+            recognition.lang = "en-IN";
+            recognition.continuous = true;
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 3;
+
+            recognition.onstart = () => {
+                voiceActive = true;
+                transcript = "";
+                micBtn.classList.remove("btn-light");
+                micBtn.classList.add("btn-danger");
+            };
+            recognition.onresult = (event) => {
+                for (let i = event.resultIndex; i < event.results.length; i++) {
+                    if (event.results[i].isFinal) transcript += ` ${event.results[i][0].transcript}`;
+                }
+                chatInput.value = transcript.trim();
+            };
+            recognition.onend = async () => {
+                voiceActive = false;
+                micBtn.classList.remove("btn-danger");
+                micBtn.classList.add("btn-light");
+                const finalText = transcript.trim();
+                if (finalText) await normalizeTranscript(finalText);
+            };
+            recognition.onerror = () => {
+                voiceActive = false;
+                micBtn.classList.remove("btn-danger");
+                micBtn.classList.add("btn-light");
+            };
+        }
+
+        async function sendMessage() {
+            const message = chatInput.value.trim();
+            if (!message) return;
+            appendMsg(message, "user");
+            chatInput.value = "";
+            hintsBox.style.display = "none";
+            const loader = document.createElement("div");
+            loader.className = "msg msg-bot";
+            loader.textContent = "Thinking...";
+            loader.id = "chat-loader";
+            chatBody.appendChild(loader);
+            chatBody.scrollTop = chatBody.scrollHeight;
+            try {
+                const res = await fetch("/chatbot", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ message, language: chatLanguage.value })
+                });
+                const data = await res.json();
+                loader.remove();
+                appendMsg(data.reply || "Unable to respond right now.", "bot", true);
+                if (voiceOutput && "speechSynthesis" in window) {
+                    const utter = new SpeechSynthesisUtterance(data.reply || "");
+                    utter.lang = chatLanguage.value === "Hindi" ? "hi-IN" : "en-IN";
+                    window.speechSynthesis.speak(utter);
+                }
+            } catch (err) {
+                loader.remove();
+                appendMsg("Server error. Please try again.", "bot");
+            }
+        }
+
+        initSpeech();
+
+        toggle.addEventListener("click", () => {
+            panel.classList.add("open");
+            toggle.style.display = "none";
+        });
+        closeBtn.addEventListener("click", () => {
+            panel.classList.remove("open");
+            toggle.style.display = "inline-block";
+        });
+        sendBtn.addEventListener("click", sendMessage);
+        chatInput.addEventListener("keypress", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+        micBtn.addEventListener("click", () => {
+            if (!recognition) {
+                alert("Voice input needs Chrome or Edge.");
+                return;
+            }
+            if (voiceActive) recognition.stop();
+            else {
+                transcript = "";
+                chatInput.value = "";
+                hintsBox.style.display = "none";
+                recognition.start();
+            }
+        });
+        voiceOutBtn.addEventListener("click", () => {
+            voiceOutput = !voiceOutput;
+            voiceOutBtn.innerHTML = voiceOutput ? '<i class="fa-solid fa-volume-high"></i>' : '<i class="fa-solid fa-volume-xmark"></i>';
+            if (!voiceOutput && "speechSynthesis" in window) window.speechSynthesis.cancel();
+        });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        initLanguage();
+        initSymptomSelects();
+        initGuidedMode();
+        initPredictionExplanation();
+        initChat();
+    });
+</script>
+</body>
+</html>
